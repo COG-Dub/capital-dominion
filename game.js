@@ -43,7 +43,7 @@ function invest(buy){let n=qty('shares');if(!n)return note('Enter quantity.');if
 function policy(){if(!s.gov)return; s.tax=Math.min(50,qty('tax'));s.wage=Math.min(500,qty('wage'));log('Executive decree: tax '+s.tax+'%, daily public wage '+money(s.wage));note('Decree published.')}
 function triggerDrought(){if(!s.gov)return;s.market.Wheat.stock=Math.floor(s.market.Wheat.stock/2);s.market.Wheat.price*=1.3;log('Drought reduces wheat supply.');note('World event applied.')}
 function transition(){if(confirm('Relinquish executive authority in this save?')){s.gov=false;log('Founding administration relinquishes authority.');note('Constitutional transition recorded.')}}
-function go(t){const menu = document.querySelector('#mobile-nav details'); if (menu) menu.open = false; tab=t;render();window.scrollTo(0,0);$('page-title').focus({preventScroll:true});}
+function go(t){tab=t;render();window.scrollTo(0,0);$('page-title').focus({preventScroll:true});}
 function reset(){if(confirm('Delete this local demo save?')){s=fresh();clearNotifications();tab='Overview';save();render()}}
 
 // Older saves acquire a cash history only as new transactions occur.

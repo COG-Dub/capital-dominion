@@ -1,7 +1,17 @@
 const departments = {
   Overview: '🏠', Career: '💼', Company: '🏭', Exchange: '📊',
-  Investments: '📈', Property: '🏘️', World: '🌍', Government: '🏛️'
+  Investments: '📈', Property: '🏘️', World: '🌍', Government: '🏛️', News: '📰', Profile: '👤'
 };
+const activityTiles = [
+  ['Company', '🏭', 'Businesses', 'Manage companies'],
+  ['Exchange', '📊', 'Exchange', 'Trade commodities'],
+  ['Career', '💼', 'Career', 'Jobs and experience'],
+  ['Property', '🏘️', 'Real estate', 'Buy, build and rent'],
+  ['Investments', '🏦', 'Investments', 'Manage fund shares'],
+  ['World', '🌍', 'World', 'International affairs'],
+  ['News', '📰', 'National news', 'Latest developments'],
+  ['Government', '🏛️', 'Government', 'Executive authority']
+];
 const commodityIcons = { Wheat: '🌾', Timber: '🪵', Iron: '⛏️', Steel: '🔩', Concrete: '🧱', Food: '🍞' };
 const countries = {
   aldoria: ['Aldoria', 'Provisional government', 'Agriculture, timber, iron'],
@@ -56,6 +66,8 @@ function updateTimers(now = Date.now()) {
   });
   document.querySelectorAll('progress[data-finish]').forEach(progress => {
     progress.value = Math.max(0, progress.max - (Number(progress.dataset.finish) - now) / 1000);
+    const status = progress.parentElement.querySelector('[data-percent]');
+    if (status) status.textContent = Math.floor(progress.value / progress.max * 100) + '% complete';
   });
 }
 
@@ -77,32 +89,55 @@ function overview() {
   const activity = (s.activity ?? []).slice(0, 6).map(({ description, amount, day }) =>
     line(`<small>Day ${day}</small> ${esc(description)}`,
       `<span class="${amount < 0 ? 'loss' : 'gain'}">${amount < 0 ? '−' : '+'}${money(Math.abs(amount))}</span>`));
-  const metric = (label, value, detail, tone = '') =>
-    `<section class="panel metric"><h3>${label}</h3><div class="big ${tone}">${value}</div><small>${detail}</small></section>`;
+  const metric = (label, value, negative) =>
+    `<section class="metric"><h2>${label}</h2><div class="big ${negative ? 'loss' : ''}">${value}</div></section>`;
   return `<div class="metrics">
-    ${metric('💵 Available cash', money(s.cash), 'Personal balance', s.cash < 0 ? 'loss' : '')}
-    ${metric('💰 Estimated net worth', money(netWorth), 'Cash, quoted holdings and asset values', netWorth < 0 ? 'loss' : '')}
-    ${metric('💼 Daily income estimate', money(dailyIncome), esc(s.job || 'Unemployed') + ' · recurring income')}
-    ${metric('🏭 Owned companies', s.company ? '1' : '0', esc(s.company || 'No registered company'))}
+    ${metric('💵 Available cash', money(s.cash), s.cash < 0)}
+    ${metric('📈 Net worth', money(netWorth), netWorth < 0)}
   </div>
+  <section class="activities" aria-labelledby="activities-heading">
+    <h2 id="activities-heading">Your activities</h2>
+    <div class="activity-grid">${activityTiles.map(([target, icon, label, description]) =>
+      `<button class="activity-tile" onclick="go('${target}')">
+        <span class="activity-icon" aria-hidden="true">${icon}</span>
+        <strong>${label}</strong><small>${description}</small>
+      </button>`).join('')}</div>
+  </section>
+  <section class="overview-production" aria-labelledby="production-heading">
+    <h2 id="production-heading">⚙️ Active production</h2>
+    ${production.map(productionSummary).join('') || empty('⚙️', 'No production in progress.')}
+  </section>
   <details class="estimate-help"><summary>How estimates are calculated</summary>
     <p>Net worth uses current warehouse and fund quotes, plus cash and listed asset values.
     Daily income averages wages, rental income after tax and fund dividends over their payment intervals.</p>
   </details>
   <div class="grid dashboard">
-    ${panel('📋 Portfolio', line('Owned properties', s.properties.length) +
+    ${panel('📋 Portfolio', line('Owned companies', s.company ? 1 : 0) + line('Owned properties', s.properties.length) +
       line('Vacant land parcels', s.land) + line('Industrial buildings', s.buildings.length) +
       line('Fund holdings', s.shares + ' shares · ' + money(holdings)))}
     ${panel('📅 Upcoming expenses', line('Government apartment rent', money(s.rent)) +
-      line('Next rent payment', 'Day ' + ((Math.floor(s.day / 30) + 1) * 30)) + line('Career experience', s.xp))}
+      line('Next rent payment', 'Day ' + ((Math.floor(s.day / 30) + 1) * 30)) + line('Daily income estimate', money(dailyIncome)) + line('Employment', esc(s.job || 'Unemployed')))}
     ${panel('📦 Warehouse', inventory.map(([good, count]) => line((commodityIcons[good] || '📦') + ' ' + esc(good), count)).join('') ||
       empty('📦', 'Your warehouse is empty.'))}
-    ${panel('⚙️ Active production', production.map(order => line(order.qty + ' ' + esc(order.out), countdown(order))).join('') ||
-      empty('⚙️', 'No production in progress.'))}
     ${panel('💵 Recent financial activity', activity.join('') || empty('💵', 'New transactions will appear here.'))}
     ${panel('📰 National news', s.news.slice(0, 6).map(article => `<p>${esc(article)}</p>`).join(''))}
   </div>
   <details class="save-options"><summary>Local save options</summary><p>${btn('Reset demo', 'reset()')}</p></details>`;
+}
+
+function productionSummary(order) {
+  const building = s.buildings[order.i];
+  const recipe = recipes[building];
+  const title = recipe ? building + ' #' + (order.i + 1) : order.out;
+  return `<div class="production-row">
+    <span class="activity-icon" aria-hidden="true">${commodityIcons[order.out] || '⚙️'}</span>
+    <div>
+      <strong>${esc(title)}</strong>
+      <small>Producing ${order.qty} ${esc(order.out)}</small>
+      ${recipe ? `<progress aria-label="${esc(title)} progress" max="${recipe.time}" data-finish="${order.end}"></progress>` : ''}
+      <small class="production-status"><span data-percent></span>${countdown(order)}</small>
+    </div>
+  </div>`;
 }
 
 function countdown(order) {
@@ -178,11 +213,13 @@ function renderNavigation() {
       <span aria-hidden="true">${icon}</span>${name}</button>`);
   $('nav').innerHTML = s.name ? links.join('') : '';
   const mobile = $('mobile-nav');
-  const open = mobile.querySelector('details')?.open;
   mobile.hidden = !s.name;
-  mobile.innerHTML = s.name ? links.slice(0, 4).join('') +
-    `<details ${open ? 'open' : ''}><summary>☰<span>More</span></summary>
-    <div class="mobile-menu">${links.slice(4).join('')}<small>Capital Dominion · v0.2</small></div></details>` : '';
+  const shortcuts = [['Overview', '🏠', 'Home'], ['Company', '🏭', 'Company'],
+    ['Exchange', '📈', 'Market'], ['Profile', '👤', 'Profile']];
+  mobile.innerHTML = s.name ? shortcuts.map(([target, icon, label]) =>
+    `<button ${tab === target ? 'class="active" aria-current="page"' : ''} onclick="go('${target}')">
+      <span aria-hidden="true">${icon}</span>${label}</button>`).join('') : '';
+
 }
 
 function render() {
@@ -190,7 +227,8 @@ function render() {
     renderNavigation();
     $('nav').dataset.page = s.name ? tab : '';
   }
-  $('country').textContent = '🌍 Republic of ' + (countries[s.countryId] ?? countries[homeCountry])[0];
+  $('country').textContent = 'Republic of ' + (countries[s.countryId] ?? countries[homeCountry])[0] + ' · Founding Era';
+  $('app').dataset.view = s.name ? tab : 'Registration';
   $('citizen').textContent = s.name || 'Founding Era · v0.2';
   $('balance').innerHTML = s.name ? `<small>Available cash</small><strong class="${s.cash < 0 ? 'loss' : 'gain'}">${money(s.cash)}</strong>` : '';
   if (!s.name) {
@@ -204,7 +242,14 @@ function render() {
     return;
   }
   let h = `<h1 id="page-title" tabindex="-1"><span aria-hidden="true">${departments[tab]}</span> ${tab}</h1>`;
-  if (tab === 'Overview') h += overview();
+  if (tab === 'Overview') h = '<h1 class="visually-hidden" id="page-title" tabindex="-1">Overview</h1>' + overview();
+  if (tab === 'News') h += panel('National news', s.news.map(article => `<p>${esc(article)}</p>`).join(''));
+  if (tab === 'Profile') {
+    h += panel(esc(s.name), line('Country', esc((countries[s.countryId] ?? countries[homeCountry])[0])) +
+      line('Employment', esc(s.job || 'Unemployed')) + line('Career experience', s.xp) +
+      line('Housing', 'Government apartment') + line('Monthly rent', money(s.rent)) +
+      btn('Employment office', "go('Career')"));
+  }
 
   if(tab==='Career')h+=panel('Employment office','<p>NPC employers pay daily. Work while running a business.</p>'+['Security officer','Factory technician','Accountant'].map(j=>line(j,btn(s.job===j?'Employed':'Apply',`job('${j}')`))).join('')+line('Daily wage',money(s.wage))+btn('Resign',"job('')"));
   if(tab==='Company') h+=companyView();
